@@ -3,7 +3,8 @@
 A console for AI-generated music (AIGM). An agent makes a version of a piece; you
 listen to it in the browser and mark what should change; the agent reads the
 marks and makes the next version.
-An example of music I made with tau is [radio](https://www.youtube.com/watch?v=S8NMKgHMv-8)
+
+An example of music I made with tau is [radio](https://www.youtube.com/watch?v=S8NMKgHMv-8).
 
 ```sh
 npx tau-music-console works/radio
