@@ -81,7 +81,7 @@ function wave(context: Context, scene: Scene, lane: Lane, width: number) {
   const top = lane.top + LABEL_ROOM;
   const half = (lane.height - LABEL_ROOM - 8) / 2;
   const second = view.span / width;
-  fill(context, P.muted, 0.55);
+  fill(context, P.ink, 0.52);
   for (let px = 0; px < width; px++) {
     const amount = level(peaks, view.start + px * second, view.start + (px + 1) * second);
     const tall = Math.max(0.5, amount * half);
@@ -102,12 +102,11 @@ function lyrics(context: Context, scene: Scene, lane: Lane, width: number) {
     if (line.start > scene.view.end) break;
     const left = x(line.start);
     const right = Math.max(left + 4, x(line.end));
-    const limit = i + 1 < lines.length ? x(lines[i + 1]!.start) - 8 : Infinity;
-    if (Math.max(right, limit) < 0) continue;
+    if (right < 0) continue;
     const sung = line.kind !== "spoken";
     context.beginPath();
-    context.roundRect(left, top, right - left, height, Math.min(7, (right - left) / 2));
-    fill(context, color, sung ? 0.2 : 0.08);
+    context.rect(left, top, right - left - 1, height);
+    fill(context, color, sung ? 0.105 : 0.045);
     context.fill();
     if (scene.time > line.start && scene.time < line.end) {
       // The part already sung fills in, as in karaoke.
@@ -125,13 +124,17 @@ function lyrics(context: Context, scene: Scene, lane: Lane, width: number) {
       context.stroke();
       context.setLineDash([]);
     }
-    context.save();
-    context.beginPath();
-    context.rect(left, lane.top, Math.max(right, limit) - left, lane.height);
-    context.clip();
-    fill(context, P.ink, sung ? 1 : 0.78);
-    context.fillText(line.text, left + 8, top + height / 2 + 0.5);
-    context.restore();
+    const room = right - left - 10;
+    if (room >= 12) {
+      let text = line.text;
+      if (context.measureText(text).width > room * 1.15) {
+        const letters = Array.from(text);
+        const length = Math.floor(room * letters.length / context.measureText(text).width);
+        text = letters.slice(0, Math.max(1, length - 1)).join("") + (length > 1 ? "…" : "");
+      }
+      fill(context, P.ink, sung ? 1 : 0.78);
+      context.fillText(text, left + 5, top + height / 2 + 0.5, room);
+    }
   }
   context.globalAlpha = 1;
 }
@@ -162,9 +165,9 @@ function film(context: Context, scene: Scene, lane: Lane, width: number) {
   const height = lane.height - LABEL_ROOM - 8;
   context.save();
   context.beginPath();
-  context.roundRect(0, top, width, height, 6);
+  context.rect(0, top, width, height);
   context.clip();
-  fill(context, P.film);
+  fill(context, P.faint);
   context.fillRect(0, top, width, height);
   if (sheet?.done) {
     const x = scale(view, width);
@@ -204,7 +207,7 @@ function marks(context: Context, scene: Scene, lane: Lane, width: number) {
     if (right < -8 || left > width + 8) return;
     if (range.end > range.start) {
       context.beginPath();
-      context.roundRect(left, top, right - left, height, 6);
+      context.rect(left, top, right - left, height);
       fill(context, P.mark, strong ? 0.24 : 0.12);
       context.fill();
       context.globalAlpha = strong ? 1 : 0.7;
@@ -234,14 +237,35 @@ export function drawLanes(context: Context, scene: Scene, width: number, height:
     else if (lane.kind === "lyrics") lyrics(context, scene, lane, width);
     else notes(context, scene, lane, width);
     marks(context, scene, lane, width);
+    fill(context, P.line);
+    context.fillRect(0, lane.top + lane.height - 1, width, 1);
   }
   const x = scale(scene.view, width);
   if (scene.hover !== null) {
     fill(context, P.ink, 0.18);
     context.fillRect(Math.round(x(scene.hover)), 0, 1, height);
   }
-  fill(context, P.ink);
+  fill(context, P.cursor);
   context.fillRect(x(scene.time) - 0.75, 0, 1.5, height);
+}
+
+function markStrip(
+  context: Context,
+  scene: Pick<Scene, "annotations" | "active" | "draft">,
+  x: (time: number) => number,
+  top: number,
+) {
+  const draw = (range: Range, selected: boolean) => {
+    const left = x(range.start);
+    fill(context, P.mark, selected ? 1 : 0.7);
+    context.beginPath();
+    const width = x(range.end) - left;
+    const length = Math.max(selected ? 6 : 3, width);
+    context.roundRect(left - (length - width) / 2, top, length, 3, 1.5);
+    context.fill();
+  };
+  for (const mark of scene.annotations) draw(mark, mark.id === scene.active);
+  if (scene.draft) draw(scene.draft, true);
 }
 
 export function drawRuler(context: Context, scene: Scene, width: number) {
@@ -254,7 +278,7 @@ export function drawRuler(context: Context, scene: Scene, width: number) {
   if (scene.loop) {
     fill(context, P.ink, 0.1);
     context.beginPath();
-    context.roundRect(x(scene.loop.start), 4, x(scene.loop.end) - x(scene.loop.start), height - 8, 6);
+    context.rect(x(scene.loop.start), 4, x(scene.loop.end) - x(scene.loop.start), height - 8);
     context.fill();
   }
   const every = bar ? ([1, 2, 4, 8, 16].find((n) => ((n * bar) / view.span) * width > 36) ?? 32) : 1;
@@ -282,29 +306,22 @@ export function drawRuler(context: Context, scene: Scene, width: number) {
       context.fillText(section.name, label, 14);
     }
   });
-  fill(context, P.mark);
-  for (const annotation of scene.annotations) {
-    const left = x(annotation.start);
-    context.globalAlpha = annotation.id === scene.active ? 1 : 0.7;
-    context.beginPath();
-    context.roundRect(left, height - 3, Math.max(3, x(annotation.end) - left), 3, 1.5);
-    context.fill();
-  }
+  markStrip(context, scene, x, height - 3);
   const head = x(scene.time);
-  fill(context, P.ink);
+  fill(context, P.cursor);
   context.fillRect(head - 0.75, height - 14, 1.5, 14);
   context.beginPath();
   context.arc(head, height - 14, 4, 0, Math.PI * 2);
   context.fill();
 }
 
-const BAR = 2;
+const BAR = 1.35;
 const GAP = 1.5;
 
 /** The whole song at once, as bars: what was heard, the annotations, the window in view. */
 export function drawOverview(
   context: Context,
-  scene: Pick<Scene, "version" | "view" | "time" | "annotations" | "active" | "peaks">,
+  scene: Pick<Scene, "version" | "view" | "time" | "annotations" | "active" | "draft" | "peaks">,
   width: number,
   height: number,
 ) {
@@ -314,27 +331,20 @@ export function drawOverview(
   if (view.span < version.duration - 0.01) {
     fill(context, P.ink, 0.07);
     context.beginPath();
-    context.roundRect(x(view.start), 0, Math.max(6, x(view.span)), height, 7);
+    context.rect(x(view.start), 0, Math.max(6, x(view.span)), height);
     context.fill();
   }
-  const middle = height / 2 + 2;
+  const middle = height / 2 + 1;
   const half = height / 2 - 7;
   const second = version.duration / width;
   const head = x(scene.time);
   for (let px = 0; px + BAR <= width; px += BAR + GAP) {
     const tall = Math.max(1, level(scene.peaks, px * second, (px + BAR + GAP) * second) * half);
-    fill(context, px < head ? P.ink : P.muted, px < head ? 0.95 : 0.4);
+    fill(context, px < head ? P.ink : P.muted, px < head ? 0.95 : 0.55);
     context.beginPath();
-    context.roundRect(px, middle - tall, BAR, tall * 2, 1);
+    context.rect(px, middle - tall, BAR, tall * 2);
     context.fill();
   }
-  fill(context, P.mark);
-  for (const annotation of scene.annotations) {
-    const left = x(annotation.start);
-    context.globalAlpha = annotation.id === scene.active ? 1 : 0.8;
-    context.beginPath();
-    context.roundRect(left - 1.5, 0, Math.max(3, x(annotation.end) - left), 3, 1.5);
-    context.fill();
-  }
+  markStrip(context, scene, x, 0);
   context.globalAlpha = 1;
 }

@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Icon } from "./icons";
+import { useEffect, useRef } from "react";
 import { setTheme, theme } from "./palette";
 import type { Work } from "./types";
 
@@ -10,54 +9,52 @@ const date = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-export function Sidebar({
+export function Versions({
   work,
   selected,
   onSelect,
-  onCopy,
 }: {
   work: Work;
   selected: string;
   onSelect: (name: string) => void;
-  onCopy: (reference: string) => void;
 }) {
-  const [shown, setShown] = useState(theme);
-  const other = shown === "dark" ? "light" : "dark";
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current
+      ?.querySelector("[aria-current]")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selected]);
   return (
-    <nav className="sidebar">
-      <header>
-        <small>τ</small>
-        <button
-          className="tool"
-          title={`Switch to ${other}`}
-          onClick={() => {
-            setTheme(other);
-            setShown(other);
-          }}
-        >
-          <Icon name={shown === "dark" ? "sun" : "moon"} />
-        </button>
-        <h1>{work.title}</h1>
-      </header>
-      <h2>Versions</h2>
-      <ol>
-        {work.versions.map((version) => (
-          <li key={version.name} className={version.name === selected ? "selected" : ""}>
-            <button className="version" onClick={() => onSelect(version.name)}>
-              <span className="name">{version.name}</span>
-              {version.annotations > 0 && <span className="count">{version.annotations}</span>}
-              <time>{date.format(new Date(version.created))}</time>
-            </button>
-            <button
-              className="copy"
-              title={`Copy ${work.title}/${version.name}`}
-              onClick={() => onCopy(`${work.title}/${version.name}`)}
-            >
-              <Icon name="copy" size={13} />
-            </button>
-          </li>
+    <nav className="versions" aria-label="Versions">
+      <b>τ</b>
+      <div ref={list}>
+        {work.versions.map((v) => (
+          <button
+            key={v.name}
+            aria-current={selected === v.name ? "true" : undefined}
+            title={`${date.format(new Date(v.created))} · ${v.annotations} comments`}
+            onClick={() => onSelect(v.name)}
+          >
+            {v.name}
+          </button>
         ))}
-      </ol>
+      </div>
     </nav>
+  );
+}
+
+export function Theme() {
+  return (
+    <button
+      className="theme"
+      title="Switch between light and dark"
+      aria-label="Switch between light and dark"
+      onClick={() => setTheme(theme() === "dark" ? "light" : "dark")}
+    >
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="7" stroke="currentColor" fill="none" />
+        <path d="M8 1a7 7 0 0 1 0 14Z" fill="currentColor" />
+      </svg>
+    </button>
   );
 }

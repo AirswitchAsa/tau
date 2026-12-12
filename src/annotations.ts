@@ -2,8 +2,7 @@ import { barRange, clock, sectionAt } from "./time";
 import type { Annotation, Range, Version } from "./types";
 
 const NOTES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
-export const pitchName = (pitch: number) =>
-  `${NOTES[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+export const pitchName = (pitch: number) => `${NOTES[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
 
 export function laneLabel(lane: string): string {
   const [kind, name] = lane.split(":");
@@ -21,36 +20,39 @@ const overlaps = (range: Range, start: number, end: number) =>
 const LISTED_NOTES = 12;
 
 /** What lies under a range, in words an agent can find in the score. */
-export function contextFor(version: Version, lane: string, range: Range): string {
+export function contextItems(version: Version, lane: string, range: Range) {
   const [kind, name] = lane.split(":");
   const first = sectionAt(version, range.start);
   const last = sectionAt(version, Math.max(range.start, range.end - 0.002));
-  const out = [first === last ? first : `${first}–${last}`].filter(Boolean);
+  const section = first === last ? first : `${first}–${last}`;
+  let pitches = "";
   if (kind === "score") {
     const part = version.parts.find((p) => p.name === name);
     const notes = (part?.notes ?? []).filter((n) => overlaps(range, n[0], n[0] + n[1]));
     if (notes.length && !part?.drums) {
-      const pitches = notes.map((n) => n[2]);
-      out.push(
-        notes.length <= LISTED_NOTES
-          ? pitches.map(pitchName).join(" ")
-          : `${notes.length} notes, ${pitchName(Math.min(...pitches))}–${pitchName(Math.max(...pitches))}`,
-      );
-    } else out.push(`${notes.length} ${part?.drums ? "hit" : "note"}${notes.length === 1 ? "" : "s"}`);
+      const keys = notes.map((n) => n[2]);
+      pitches =
+        keys.length <= LISTED_NOTES
+          ? keys.map(pitchName).join(" ")
+          : `${keys.length} notes, ${pitchName(Math.min(...keys))}–${pitchName(Math.max(...keys))}`;
+    } else pitches = `${notes.length} ${part?.drums ? "hit" : "note"}${notes.length === 1 ? "" : "s"}`;
   }
   const whole = kind === "mix" || kind === "video";
-  for (const line of version.lyrics)
-    if (overlaps(range, line.start, line.end) && (whole || line.voice === name))
-      out.push(whole ? `${line.voice}: ${line.text}` : line.text);
-  return out.join(" / ");
+  const lines = version.lyrics.filter(
+    (line) => overlaps(range, line.start, line.end) && (whole || line.voice === name),
+  );
+  return { section, pitches, lines };
 }
 
-export function makeAnnotation(
-  version: Version,
-  lane: string,
-  range: Range,
-  text: string,
-): Annotation {
+export function contextFor(version: Version, lane: string, range: Range): string {
+  const { section, pitches, lines } = contextItems(version, lane, range);
+  const words = lines.map((line) =>
+    lane === "mix" || lane === "video" ? `${line.voice}: ${line.text}` : line.text,
+  );
+  return [section, pitches, ...words].filter(Boolean).join(" / ");
+}
+
+export function makeAnnotation(version: Version, lane: string, range: Range, text: string): Annotation {
   return {
     id: crypto.randomUUID().slice(0, 8),
     lane,

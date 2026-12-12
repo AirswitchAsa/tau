@@ -17,6 +17,22 @@ one playhead. Drag across any of them to mark a range and write a comment. τ sa
 each comment at once to `annotations.json` in the version's folder, with the
 seconds, the bars, and the words or notes under the range.
 
+Choose a version next to τ. Click the picture or press `Space` to play.
+Click a lyric to jump to its entrance, or a section above the waveform to
+find it in the song. Click stem names at the bottom to hear them alone or
+together. **Info** shows the version note and lets you copy its reference.
+
+Press `M` or click **Mark** beside the clock. **Replay** starts a bar before
+a single mark (two seconds without a meter), or at the start of a selection.
+You can keep listening while you write. Press `Enter` to save, `Shift+Enter`
+for a new line or `Esc` to cancel. Open **Feedback** to revisit, edit or copy
+the comments. **Keys** at the bottom lists the shortcuts.
+
+Drag across a phrase and choose **Loop**. **Lead-in** cycles through one bar,
+two bars and none when the tempo and meter are known. The comment still
+covers just the phrase. Close the comment box to keep looping without saving.
+Press `Esc` to clear the loop.
+
 A work is a plain folder of versions. τ needs only a mix in each; stems, MIDI,
 lyrics and a video are optional. It does not care which tools made them.
 `tau --help` is the whole contract: the layout and every field.

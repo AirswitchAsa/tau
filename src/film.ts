@@ -19,7 +19,12 @@ export class Film {
   duration = 0;
   #video = document.createElement("video");
 
-  constructor(url: string, onDuration: (seconds: number) => void) {
+  constructor(
+    url: string,
+    onDuration: (seconds: number) => void,
+    onCover: (frame: HTMLVideoElement) => void,
+  ) {
+    let opensBlack = false;
     const video = this.#video;
     video.muted = true;
     video.preload = "auto";
@@ -43,6 +48,20 @@ export class Film {
           WIDTH,
           this.height,
         );
+      if (index === 0 || (opensBlack && index >= Math.min(4, this.count - 1) && index < 8)) {
+        const pixels = this.canvas
+          .getContext("2d")!
+          .getImageData(index * WIDTH, 0, WIDTH, this.height).data;
+        let light = 0;
+        for (let i = 0; i < pixels.length; i += 4)
+          light += pixels[i]! + pixels[i + 1]! + pixels[i + 2]!;
+        const average = light / (WIDTH * this.height * 3);
+        if (index === 0) opensBlack = average < 6;
+        else if (average > 24) {
+          opensBlack = false;
+          onCover(video);
+        }
+      }
       if (++this.done < this.count)
         video.currentTime = Math.min(this.done * STEP + 0.05, video.duration - 0.05);
       else this.stop();

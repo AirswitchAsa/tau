@@ -1,8 +1,9 @@
 import { useRef, type PointerEvent } from "react";
 import { useCanvas } from "./canvas";
-import { drawOverview } from "./draw";
+import { drawOverview, type Draft } from "./draw";
 import { P } from "./palette";
 import { useFrame } from "./frame";
+import { barSeconds, clock } from "./time";
 import type { Transport } from "./transport";
 import type { Annotation, Version } from "./types";
 import type { View } from "./view";
@@ -16,6 +17,7 @@ export function Overview({
   view,
   annotations,
   active,
+  draft,
   ready,
   onSeek,
 }: {
@@ -24,9 +26,12 @@ export function Overview({
   view: View;
   annotations: Annotation[];
   active: string | null;
+  draft: Draft | null;
   ready: boolean;
   onSeek: (seconds: number) => void;
 }) {
+  const bar = barSeconds(version);
+  const sections = useRef<HTMLDivElement>(null);
   const [ref, size] = useCanvas();
   const drawn = useRef("");
   const stamp = useRef(0);
@@ -38,9 +43,17 @@ export function Overview({
     const key = [time, view.start, view.span, stamp.current, P.version, ready].join();
     if (key === drawn.current) return;
     drawn.current = key;
+    if (bar && sections.current) {
+      const current = version.sections.findLastIndex((s) => (s.bar - 1) * bar <= time);
+      const buttons = sections.current.children;
+      if (!buttons[current]?.hasAttribute("aria-current")) {
+        sections.current.querySelector("[aria-current]")?.removeAttribute("aria-current");
+        buttons[current]?.setAttribute("aria-current", "true");
+      }
+    }
     drawOverview(
       context,
-      { version, view, time, annotations, active, peaks: transport.peaks },
+      { version, view, time, annotations, active, draft, peaks: transport.peaks },
       size.width,
       size.height,
     );
@@ -56,7 +69,11 @@ export function Overview({
     event.currentTarget.setPointerCapture(event.pointerId);
     const time = timeAt(event);
     const inside = time >= view.start && time <= view.end;
-    press.current = { x: event.clientX, grip: inside ? time - view.start : view.span / 2, moved: false };
+    press.current = {
+      x: event.clientX,
+      grip: inside ? time - view.start : view.span / 2,
+      moved: false,
+    };
   };
   const move = (event: PointerEvent<HTMLCanvasElement>) => {
     const from = press.current;
@@ -70,12 +87,41 @@ export function Overview({
     if (from && !from.moved) onSeek(timeAt(event));
   };
   return (
-    <canvas
-      ref={ref}
-      className="overview"
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-    />
+    <div className="overview-wrap">
+      {bar && version.sections.length > 1 && (
+        <div className="sections" ref={sections}>
+          {version.sections.map((section, index) => {
+            const start = (section.bar - 1) * bar;
+            const next = version.sections[index + 1];
+            const end = next ? (next.bar - 1) * bar : version.duration;
+            return (
+              <button
+                key={index}
+                aria-label={section.name}
+                className={((end - start) * size.width) / version.duration < 25 ? "brief" : ""}
+                onClick={() => onSeek(start)}
+                title={`${section.name} · ${clock(start, false)}`}
+                style={{
+                  left: `${(100 * start) / version.duration}%`,
+                  width: `${(100 * (end - start)) / version.duration}%`,
+                }}
+              >
+                <span>{section.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <canvas
+        ref={ref}
+        className="overview"
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={() => {
+          press.current = null;
+        }}
+      />
+    </div>
   );
 }

@@ -17,12 +17,23 @@ export type Lane = {
   lines?: Line[];
 };
 
-export const RULER_HEIGHT = 44;
-const HEIGHTS = { mix: 72, video: 84, lyrics: 52, score: 58 };
+export const RULER_HEIGHT = 42;
+const HEIGHTS = { mix: 62, video: 64, lyrics: 43, score: 53 };
 const EXPANDED = 176;
-const VOICE_HUES = [25, 230, 320, 150];
-/** Room above a lane's content for its name. */
-export const LABEL_ROOM = 22;
+const VOICE_HUES = [22, 227, 320, 150];
+export const voiceHue = (index: number) => VOICE_HUES[index % VOICE_HUES.length]!;
+// Keep overlapping parts together and fill spare space with the next entrance.
+export function linesAt(lyrics: Line[], time: number) {
+  const lines: Line[] = [];
+  for (const line of lyrics) {
+    if (line.end <= time) continue;
+    if (lines.length >= 2 && line.start > time) break;
+    lines.push(line);
+  }
+  return lines;
+}
+
+export const LABEL_ROOM = 10;
 
 export function buildLanes(version: Version, expanded: ReadonlySet<string>): Lane[] {
   const lanes: Omit<Lane, "top">[] = [
@@ -37,7 +48,7 @@ export function buildLanes(version: Version, expanded: ReadonlySet<string>): Lan
       kind: "lyrics",
       name: `${voice} · words`,
       height: HEIGHTS.lyrics,
-      hue: VOICE_HUES[index % VOICE_HUES.length]!,
+      hue: voiceHue(index),
       lines: version.lyrics
         .filter((line) => line.voice === voice)
         .sort((a, b) => a.start - b.start),
@@ -52,7 +63,7 @@ export function buildLanes(version: Version, expanded: ReadonlySet<string>): Lan
       name: part.name,
       height: expanded.has(id) ? EXPANDED : HEIGHTS.score,
       // The golden angle keeps any number of parts apart.
-      hue: (160 + index * 137.508) % 360,
+      hue: voices.includes(part.name) ? voiceHue(voices.indexOf(part.name)) : (160 + index * 137.508) % 360,
       notes: part.notes,
       low: Math.min(...pitches),
       high: Math.max(...pitches),

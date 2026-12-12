@@ -1,12 +1,12 @@
 /** The page's colours, read from CSS so the canvases follow the light or dark theme. */
 export const P = {
   ink: "",
+  cursor: "",
   muted: "",
   faint: "",
   line: "",
   strong: "",
   mark: "",
-  film: "",
   partLightness: 0.7,
   /** Grows when the theme changes, so drawn canvases know to redraw. */
   version: 0,
@@ -17,12 +17,12 @@ export function readPalette() {
   const get = (name: string) => style.getPropertyValue(name).trim();
   Object.assign(P, {
     ink: get("--ink"),
+    cursor: get("--cursor"),
     muted: get("--muted"),
     faint: get("--faint"),
     line: get("--line"),
     strong: get("--strong"),
     mark: get("--mark"),
-    film: get("--film"),
     partLightness: Number(get("--part-l")),
     version: P.version + 1,
   });
